@@ -13,6 +13,9 @@ def configure():
     for name, tenant, role in (("OP", "alpha", "operator"), ("READ", "alpha", "reader"),
                                ("REVIEW", "alpha", "reviewer"), ("FOREIGN", "beta", "reviewer")):
         token = secrets.token_urlsafe(32)
+        if os.getenv("GITHUB_ACTIONS") == "true":
+            with open("/dev/stderr", "w") as log:
+                print(f"::add-mask::{token}", file=log)
         print(f"SMOKE_{name}={token}")
         config[hashlib.sha256(token.encode()).hexdigest()] = {"tenant": tenant, "role": role}
     print("REVIEW_TOKEN_DIGESTS=" + json.dumps(config))
