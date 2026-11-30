@@ -79,8 +79,8 @@ async def extract_pdf(params: ExtractPDFInput) -> ExtractPDFOutput:
             local_path
         )
 
-        doc = fitz.open(local_path)
-        total_pages = doc.page_count
+        with fitz.open(local_path) as doc:
+            total_pages = doc.page_count
 
         activity.logger.info(f"Downloaded {total_pages}-page PDF: {params.s3_path}")
 
