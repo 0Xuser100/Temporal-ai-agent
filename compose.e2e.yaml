@@ -1,11 +1,9 @@
 # Use with compose.client.yaml on an isolated development machine.
 services:
   storage:
-    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
-    command: server /data
-    environment:
-      MINIO_ROOT_USER: fixtureadmin
-      MINIO_ROOT_PASSWORD: fixture-password-local
+    build:
+      context: tests/e2e
+      dockerfile: storage.Dockerfile
   fixture-llm:
     image: python:3.12-slim
     volumes:
