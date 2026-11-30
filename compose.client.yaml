@@ -5,6 +5,8 @@ services:
   api:
     build: apps/client-app
     environment:
+      REVIEW_TOKEN_DIGESTS: ${REVIEW_TOKEN_DIGESTS:-}
+      REVIEW_S3_BUCKET: ${REVIEW_S3_BUCKET:-temporal-dev}
       TEMPORAL_HOST: temporal:7233
       TEMPORAL_NAMESPACE: default
       TEMPORAL_CONTRACT_REVIEW_TASK_QUEUE: contract-review-queue
