@@ -9,8 +9,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python -m unittest discover -s apps/client-app -p test_observability.py
+      - name: Generate disposable smoke-test credentials
+        run: python apps/client-app/smoke_auth.py --configure >> "$GITHUB_ENV"
       - run: docker compose -f compose.client.yaml up --build -d
       - run: curl --retry 30 --retry-all-errors --retry-delay 2 -fsS http://localhost:8000/ready
+      - run: python apps/client-app/smoke_auth.py
       - run: docker compose -f compose.client.yaml stop temporal
       - name: Verify dependency failure and liveness
         run: |
