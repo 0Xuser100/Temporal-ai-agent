@@ -15,7 +15,7 @@ from the worker — workflows are referenced by string name and payloads are pla
 
    ```bash
    # macOS / Linux
-   curl -LsSf https://astral.sh/uv/install.sh | sh
+   curl -H "Authorization: Bearer $REVIEW_TOKEN" -LsSf https://astral.sh/uv/install.sh | sh
    ```
 
 2. The **Temporal server must be running** (see the
@@ -46,6 +46,18 @@ The API runs at <http://localhost:8000> — interactive docs at
 > To actually execute workflows you also need the worker running — see
 > [../ai-contract-review/README.md](../ai-contract-review/README.md).
 
+## Private demo access
+
+Choose a stable tenant ID (1–32 lowercase letters/digits) and a role for each caller. An operator starts reviews and assigns reviewers, a reviewer approves or requests revisions, and all three roles can read their tenant's reviews. Generate a random token per caller, share it privately, and configure the API with its SHA-256 digest. The Docker client stack binds to loopback. Use TLS before sending credentials across a network.
+
+```bash
+export REVIEW_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+export REVIEW_TOKEN_DIGESTS="$(python -c 'import os,hashlib,json; print(json.dumps({hashlib.sha256(os.environ["REVIEW_TOKEN"].encode()).hexdigest(): {"tenant":"alpha","role":"operator"}}))')"
+export REVIEW_S3_BUCKET=temporal-dev
+```
+
+Combine entries into one digest map for multiple callers. Put each tenant's PDFs under `s3://REVIEW_S3_BUCKET/TENANT/`. The API assigns the tenant component of each workflow ID. Existing unscoped workflow IDs require administrative access through Temporal. Changing or removing credential entries requires restarting the API. Missing configuration disables authenticated operations. Use an operator token for start/assign and a reviewer token for approve/revise.
+
 ## Endpoints
 
 | Method | Path | What it does |
@@ -56,19 +68,19 @@ The API runs at <http://localhost:8000> — interactive docs at
 | `GET` | `/contract-review/{workflow_id}/report` | Full risk report (Query) |
 | `POST` | `/contract-review/{workflow_id}/assign` | Assign a reviewer (Signal) |
 | `POST` | `/contract-review/{workflow_id}/revise` | Request a revision with feedback (Update) |
-| `GET` | `/contract-review/{workflow_id}/approve` | Approve the report (Update) |
+| `POST` | `/contract-review/{workflow_id}/approve` | Approve the report (Update) |
 
 ## Usage
 
 Start a review:
 
 ```bash
-curl -X POST http://localhost:8000/contract-review/start \
+curl -H "Authorization: Bearer $REVIEW_TOKEN" -X POST http://localhost:8000/contract-review/start \
   -H "Content-Type: application/json" \
   -d '{
     "s3_paths": [
-      "s3://temporal-dev/ContractReview/nda-innovate-consultpro.pdf",
-      "s3://temporal-dev/ContractReview/software-license-globalsoft.pdf"
+      "s3://temporal-dev/alpha/nda-innovate-consultpro.pdf",
+      "s3://temporal-dev/alpha/software-license-globalsoft.pdf"
     ],
     "max_revisions": 2
   }'
@@ -77,22 +89,22 @@ curl -X POST http://localhost:8000/contract-review/start \
 Check status and read the report (use the `workflow_id` from the response above):
 
 ```bash
-curl http://localhost:8000/contract-review/<workflow_id>/status
-curl http://localhost:8000/contract-review/<workflow_id>/report
+curl -H "Authorization: Bearer $REVIEW_TOKEN" http://localhost:8000/contract-review/${WORKFLOW_ID}/status
+curl -H "Authorization: Bearer $REVIEW_TOKEN" http://localhost:8000/contract-review/${WORKFLOW_ID}/report
 ```
 
 Assign a reviewer, then approve or request a revision:
 
 ```bash
-curl -X POST http://localhost:8000/contract-review/<workflow_id>/assign \
+curl -H "Authorization: Bearer $REVIEW_TOKEN" -X POST http://localhost:8000/contract-review/${WORKFLOW_ID}/assign \
   -H "Content-Type: application/json" \
   -d '{"name": "Mahmoud"}'
 
 # request changes
-curl -X POST http://localhost:8000/contract-review/<workflow_id>/revise \
+curl -H "Authorization: Bearer $REVIEW_TOKEN" -X POST http://localhost:8000/contract-review/${WORKFLOW_ID}/revise \
   -H "Content-Type: application/json" \
   -d '{"feedback": "Expand the liability section."}'
 
 # or approve
-curl http://localhost:8000/contract-review/<workflow_id>/approve
+curl -H "Authorization: Bearer $REVIEW_TOKEN" -X POST http://localhost:8000/contract-review/${WORKFLOW_ID}/approve
 ```
