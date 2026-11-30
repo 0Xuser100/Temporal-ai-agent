@@ -1,0 +1,13 @@
+services:
+  temporal:
+    image: temporalio/temporal:1.4.1
+    command: server start-dev --ip 0.0.0.0 --db-filename /tmp/temporal.db
+  api:
+    build: apps/client-app
+    environment:
+      TEMPORAL_HOST: temporal:7233
+      TEMPORAL_NAMESPACE: default
+      TEMPORAL_CONTRACT_REVIEW_TASK_QUEUE: contract-review-queue
+      TEMPORAL_PDF_PROCESS_TASK_QUEUE: pdf-pipeline-queue
+    ports:
+      - "127.0.0.1:8000:8000"
