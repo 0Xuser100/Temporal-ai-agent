@@ -30,10 +30,13 @@ Request:
 
 """
 
+import asyncio
 import os
 import uuid
 
-from fastapi import FastAPI
+from observability import RequestTelemetry
+from temporalio.api.workflowservice.v1 import DescribeNamespaceRequest
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 from dotenv import load_dotenv
@@ -52,6 +55,9 @@ app = FastAPI(
     description="Submits PDF processing jobs to Temporal and returns the result.",
     version="1.0.0",
 )
+
+app.add_middleware(RequestTelemetry)
+
 
 class ProcessPDFRequest(BaseModel):
     s3_path: str
@@ -88,6 +94,20 @@ async def health():
     return {"status": "ok"}
 
 
+
+
+@app.get("/ready")
+async def ready():
+    """Require a reachable Temporal frontend and the configured namespace."""
+    try:
+        async with asyncio.timeout(3):
+            client = await get_temporal_client()
+            await client.workflow_service.describe_namespace(
+                DescribeNamespaceRequest(namespace=TEMPORAL_NAMESPACE)
+            )
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Temporal unavailable") from exc
+    return {"status": "ready"}
 
 
 # ====================
