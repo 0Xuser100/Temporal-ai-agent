@@ -146,3 +146,22 @@ Each app reads its settings from a `.env` file (copy `.env.example` in each app 
 - **Human-in-the-loop** — the workflow pauses on `workflow.wait_condition` until a
   reviewer submits a decision via an **Update**, with **Signals** for reviewer
   assignment and **Queries** for status/report reads.
+
+
+## Reproduce the contract-review integration test
+
+From the repository root on Linux or macOS, use this disposable Compose deployment to run the actual worker with Temporal, MinIO and two generated PDFs. A deterministic OpenAI-compatible endpoint validates that extracted source markers reached the model request. This tests the workflow and evidence transport. Model quality evaluation requires a separate corpus and model.
+
+```bash
+export COMPOSE_FILE=compose.client.yaml:compose.e2e.yaml
+set -a
+source <(python apps/client-app/smoke_auth.py --configure | sed "s/^REVIEW_TOKEN_DIGESTS=\(.*\)$/REVIEW_TOKEN_DIGESTS='\1'/")
+set +a
+docker compose up --build -d
+curl --retry 30 --retry-all-errors --retry-delay 2 -fsS http://localhost:8000/ready
+docker compose run --rm --no-deps worker python /fixtures/seed.py
+python tests/e2e/review.py
+docker compose down --volumes
+```
+
+The test waits for both source documents, restarts the worker while review is pending, submits revision feedback, and approves the revised report. The credentials and storage service in this Compose override are for a fresh private test stack.
