@@ -1,0 +1,20 @@
+name: Contract review client smoke
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python -m unittest discover -s apps/client-app -p test_observability.py
+      - run: docker compose -f compose.client.yaml up --build -d
+      - run: curl --retry 30 --retry-all-errors --retry-delay 2 -fsS http://localhost:8000/ready
+      - run: docker compose -f compose.client.yaml stop temporal
+      - name: Verify dependency failure and liveness
+        run: |
+          test "$(curl -sS -o /dev/null -w '%{http_code}' http://localhost:8000/ready)" = 503
+          curl -fsS http://localhost:8000/health
+      - if: always()
+        run: docker compose -f compose.client.yaml logs && docker compose -f compose.client.yaml down
