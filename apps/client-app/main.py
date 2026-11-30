@@ -37,7 +37,9 @@ import uuid
 from observability import RequestTelemetry
 from temporalio.api.workflowservice.v1 import DescribeNamespaceRequest
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+from fastapi import Depends
+from review_auth import Principal, authorize, check_sources
 
 from dotenv import load_dotenv
 from temporalio.client import Client
@@ -71,8 +73,8 @@ class ProcessPDFStartResponse(BaseModel):
 
 
 class StartReviewRequest(BaseModel):
-    s3_paths: list[str]
-    max_revisions: int = 2
+    s3_paths: list[str] = Field(min_length=1)
+    max_revisions: int = Field(default=2, ge=0)
 
 class AssignRequest(BaseModel):
     name: str
@@ -115,9 +117,10 @@ async def ready():
 # ====================
 
 @app.post("/contract-review/start")
-async def start_contract_review(request: StartReviewRequest):
+async def start_contract_review(request: StartReviewRequest, principal: Principal = Depends(authorize("operator"))):
     
-    workflow_id = f"contract-review-{uuid.uuid4()}"
+    check_sources(request.s3_paths, principal)
+    workflow_id = f"{principal.workflow_prefix}{uuid.uuid4().hex}"
 
     client = await get_temporal_client()
 
@@ -134,7 +137,7 @@ async def start_contract_review(request: StartReviewRequest):
     return {"workflow_id": workflow_id}
 
 
-@app.get("/contract-review/{workflow_id}/status")
+@app.get("/contract-review/{workflow_id}/status", dependencies=[Depends(authorize("reader", "reviewer", "operator"))])
 async def get_review_status(workflow_id: str):
 
     """Temporal execution status + brief workflow state (Query)."""
@@ -163,7 +166,7 @@ async def get_review_status(workflow_id: str):
         "workflow_state": workflow_state,
     }
 
-@app.get("/contract-review/{workflow_id}/report")
+@app.get("/contract-review/{workflow_id}/report", dependencies=[Depends(authorize("reader", "reviewer", "operator"))])
 async def get_review_report(workflow_id: str):
 
     """Temporal execution report + brief workflow state (Query)."""
@@ -194,7 +197,7 @@ async def get_review_report(workflow_id: str):
         "workflow_report": workflow_report,
     }
 
-@app.post("/contract-review/{workflow_id}/assign")
+@app.post("/contract-review/{workflow_id}/assign", dependencies=[Depends(authorize("operator"))])
 async def assign_reviewer(workflow_id: str, request: AssignRequest):
 
     client = await get_temporal_client()
@@ -208,7 +211,7 @@ async def assign_reviewer(workflow_id: str, request: AssignRequest):
             "message": f"Reviewer '{request.name}' assigned."}
 
 
-@app.post("/contract-review/{workflow_id}/revise")
+@app.post("/contract-review/{workflow_id}/revise", dependencies=[Depends(authorize("reviewer"))])
 async def submit_revise(workflow_id: str, request: ReviseRequest):
 
     client = await get_temporal_client()
@@ -223,7 +226,7 @@ async def submit_revise(workflow_id: str, request: ReviseRequest):
     return {"ok": True, "message": result}
 
 
-@app.get("/contract-review/{workflow_id}/approve")
+@app.post("/contract-review/{workflow_id}/approve", dependencies=[Depends(authorize("reviewer"))])
 async def submit_approve(workflow_id: str):
 
     client = await get_temporal_client()
