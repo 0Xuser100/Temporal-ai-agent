@@ -1,4 +1,5 @@
 import os
+import tempfile
 import math
 from pathlib import Path
 from dataclasses import dataclass
@@ -69,61 +70,62 @@ async def extract_pdf(params: ExtractPDFInput) -> ExtractPDFOutput:
     filename = Path(key).name
     TEMP_DIR = os.environ["TEMP_DIR"]
     os.makedirs(TEMP_DIR,exist_ok=True)
-    local_path = str(Path(TEMP_DIR) / filename)
+    with tempfile.TemporaryDirectory(dir=TEMP_DIR) as work_dir:
+        local_path = str(Path(work_dir) / filename)
 
-    s3_client.download_file(
-        bucket,
-        key,
-        local_path
-    )
-
-    doc = fitz.open(local_path)
-    total_pages = doc.page_count
-
-    activity.logger.info(f"Downloaded {total_pages}-page PDF: {params.s3_path}")
-
-    all_text_chunks = []
-    total_chars_num = 0
-    num_batches = math.ceil(total_pages / params.batch_size)
-
-    for batch_idx in range(num_batches):
-
-        start_page = batch_idx * params.batch_size
-        end_page =  min(start_page + params.batch_size, total_pages)
-
-        batch_md = pymupdf4llm.to_markdown(
-            local_path,
-            pages=list(range(start_page, end_page)),
+        s3_client.download_file(
+            bucket,
+            key,
+            local_path
         )
 
-        all_text_chunks.append(batch_md)
-        total_chars_num += len(batch_md)
+        doc = fitz.open(local_path)
+        total_pages = doc.page_count
+
+        activity.logger.info(f"Downloaded {total_pages}-page PDF: {params.s3_path}")
+
+        all_text_chunks = []
+        total_chars_num = 0
+        num_batches = math.ceil(total_pages / params.batch_size)
+
+        for batch_idx in range(num_batches):
+
+            start_page = batch_idx * params.batch_size
+            end_page =  min(start_page + params.batch_size, total_pages)
+
+            batch_md = pymupdf4llm.to_markdown(
+                local_path,
+                pages=list(range(start_page, end_page)),
+            )
+
+            all_text_chunks.append(batch_md)
+            total_chars_num += len(batch_md)
+
+            activity.heartbeat({
+                "stage":           "extracting",
+                "s3_path":         params.s3_path,
+                "pages_done":      end_page,
+                "total_pages":     total_pages,
+                "batch":           f"{start_page + 1}–{end_page}",
+                "chars_extracted": total_chars_num,
+                "progress_pct":    round(end_page / total_pages * 100),
+            })
+
+
+        full_md = "\n\n".join(all_text_chunks)
 
         activity.heartbeat({
-            "stage":           "extracting",
-            "s3_path":         params.s3_path,
-            "pages_done":      end_page,
-            "total_pages":     total_pages,
-            "batch":           f"{start_page + 1}–{end_page}",
+            "stage": "done",
+            "s3_path": params.s3_path,
+            "pages_done": total_pages,
             "chars_extracted": total_chars_num,
-            "progress_pct":    round(end_page / total_pages * 100),
         })
 
-
-    full_md = "\n\n".join(all_text_chunks)
-
-    activity.heartbeat({
-        "stage": "done",
-        "s3_path": params.s3_path,
-        "pages_done": total_pages,
-        "chars_extracted": total_chars_num,
-    })
-
-    return ExtractPDFOutput(
-        s3_path=params.s3_path,
-        markdown_text=full_md,
-        page_count=total_pages,
-    )
+        return ExtractPDFOutput(
+            s3_path=params.s3_path,
+            markdown_text=full_md,
+            page_count=total_pages,
+        )
 
 
 # ── Activity 2: Call the LLM via OpenAi ───────────────────────────────────
