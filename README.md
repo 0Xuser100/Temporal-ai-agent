@@ -150,7 +150,7 @@ Each app reads its settings from a `.env` file (copy `.env.example` in each app 
 
 ## Reproduce the contract-review integration test
 
-From the repository root on Linux or macOS, use this disposable Compose deployment to run the actual worker with Temporal, MinIO and two generated PDFs. A deterministic OpenAI-compatible endpoint validates that extracted source markers reached the model request. This tests the workflow and evidence transport. Model quality evaluation requires a separate corpus and model.
+From the repository root on Linux or macOS, use this disposable Compose deployment to run the actual worker with Temporal, an S3-compatible Moto server and two generated PDFs. A deterministic OpenAI-compatible endpoint validates that extracted source markers reached the model request. This tests the workflow and evidence transport. Model quality evaluation requires a separate corpus and model.
 
 ```bash
 export COMPOSE_FILE=compose.client.yaml:compose.e2e.yaml
@@ -165,3 +165,5 @@ docker compose down --volumes
 ```
 
 The test waits for both source documents, restarts the worker while review is pending, submits revision feedback, and approves the revised report. The credentials and storage service in this Compose override are for a fresh private test stack.
+
+To run the live CPU-model check, add `compose.ollama.yaml` to `COMPOSE_FILE`, start the `ollama` service and run `docker compose exec -T ollama ollama pull qwen2.5:1.5b`. Start the API, worker and storage services, seed the PDFs as above, and run `REVIEW_MODEL_TEST=ollama python tests/e2e/review.py`. This checks that the local model produces a populated risk report that a reviewer can approve.
