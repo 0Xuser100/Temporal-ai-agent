@@ -1,0 +1,28 @@
+# Use with compose.client.yaml on an isolated development machine.
+services:
+  storage:
+    build:
+      context: tests/e2e
+      dockerfile: storage.Dockerfile
+  fixture-llm:
+    image: python:3.12-slim
+    volumes:
+      - ./tests/e2e:/fixtures:ro
+    command: python /fixtures/model_server.py
+  worker:
+    build: apps/ai-contract-review
+    restart: on-failure
+    environment:
+      TEMPORAL_HOST: temporal:7233
+      TEMPORAL_NAMESPACE: default
+      TEMPORAL_TASK_QUEUE: contract-review-queue
+      TEMP_DIR: /tmp/review
+      AWS_ACCESS_KEY_ID: fixtureadmin
+      AWS_SECRET_ACCESS_KEY: fixture-password-local
+      AWS_REGION: us-east-1
+      AWS_S3_ENDPOINT_URL: http://storage:9000
+      OPENAI_API_KEY: local-test-only
+      OPENAI_BASE_URL: http://fixture-llm:8001/v1
+      OPENAI_MODEL: fixture-model
+    volumes:
+      - ./tests/e2e:/fixtures:ro

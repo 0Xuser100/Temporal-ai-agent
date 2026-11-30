@@ -1,0 +1,55 @@
+name: Contract review client smoke
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python -m unittest discover -s apps/client-app -p test_observability.py
+      - name: Generate disposable smoke-test credentials
+        run: python apps/client-app/smoke_auth.py --configure >> "$GITHUB_ENV"
+      - run: docker compose -f compose.client.yaml up --build -d
+      - run: curl --retry 30 --retry-all-errors --retry-delay 2 -fsS http://localhost:8000/ready
+      - run: python apps/client-app/smoke_auth.py
+      - run: docker compose -f compose.client.yaml stop temporal
+      - name: Verify dependency failure and liveness
+        run: |
+          test "$(curl -sS -o /dev/null -w '%{http_code}' http://localhost:8000/ready)" = 503
+          curl -fsS http://localhost:8000/health
+      - if: always()
+        run: docker compose -f compose.client.yaml logs && docker compose -f compose.client.yaml down
+  contract-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COMPOSE_FILE: compose.client.yaml:compose.e2e.yaml
+    steps:
+      - uses: actions/checkout@v4
+      - run: python apps/client-app/smoke_auth.py --configure >> "$GITHUB_ENV"
+      - run: docker compose up --build -d
+      - run: curl --retry 30 --retry-all-errors --retry-delay 2 -fsS http://localhost:8000/ready
+      - run: docker compose run --rm --no-deps worker python /fixtures/seed.py
+      - run: python tests/e2e/review.py
+      - if: always()
+        run: docker compose logs --tail=100 && docker compose down --volumes
+
+  cpu-model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      COMPOSE_FILE: compose.client.yaml:compose.e2e.yaml:compose.ollama.yaml
+      REVIEW_MODEL_TEST: ollama
+    steps:
+      - uses: actions/checkout@v4
+      - run: python apps/client-app/smoke_auth.py --configure >> "$GITHUB_ENV"
+      - run: docker compose up -d ollama
+      - run: docker compose exec -T ollama ollama pull qwen2.5:1.5b
+      - run: docker compose up --build -d temporal api storage worker
+      - run: curl --retry 30 --retry-all-errors --retry-delay 2 -fsS http://localhost:8000/ready
+      - run: docker compose run --rm --no-deps worker python /fixtures/seed.py
+      - run: python tests/e2e/review.py
+      - if: always()
+        run: docker compose logs --tail=80 && docker compose down --volumes
