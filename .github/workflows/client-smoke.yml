@@ -21,3 +21,17 @@ jobs:
           curl -fsS http://localhost:8000/health
       - if: always()
         run: docker compose -f compose.client.yaml logs && docker compose -f compose.client.yaml down
+  contract-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COMPOSE_FILE: compose.client.yaml:compose.e2e.yaml
+    steps:
+      - uses: actions/checkout@v4
+      - run: python apps/client-app/smoke_auth.py --configure >> "$GITHUB_ENV"
+      - run: docker compose up --build -d
+      - run: curl --retry 30 --retry-all-errors --retry-delay 2 -fsS http://localhost:8000/ready
+      - run: docker compose run --rm --no-deps worker python /fixtures/seed.py
+      - run: python tests/e2e/review.py
+      - if: always()
+        run: docker compose logs --tail=100 && docker compose down --volumes
