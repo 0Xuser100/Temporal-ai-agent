@@ -11,7 +11,7 @@ from urllib.request import Request, urlopen
 def configure():
     config = {}
     for name, tenant, role in (("OP", "alpha", "operator"), ("READ", "alpha", "reader"),
-                               ("FOREIGN", "beta", "reviewer")):
+                               ("REVIEW", "alpha", "reviewer"), ("FOREIGN", "beta", "reviewer")):
         token = secrets.token_urlsafe(32)
         print(f"SMOKE_{name}={token}")
         config[hashlib.sha256(token.encode()).hexdigest()] = {"tenant": tenant, "role": role}
