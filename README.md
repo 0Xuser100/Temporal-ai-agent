@@ -93,15 +93,16 @@ You should see: `Worker running on: 'contract-review-queue'`
 
 ## Triggering a review
 
-With all three running, start a review through the client app:
+Configure the client token and tenant prefix in the [private demo access guide](apps/client-app/README.md#private-demo-access) before starting the API. With all three processes running, submit a review with an operator token:
 
 ```bash
 curl -X POST http://localhost:8000/contract-review/start \
+  -H "Authorization: Bearer $REVIEW_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "s3_paths": [
-      "s3://temporal-dev/ContractReview/nda-innovate-consultpro.pdf",
-      "s3://temporal-dev/ContractReview/software-license-globalsoft.pdf"
+      "s3://temporal-dev/alpha/nda-innovate-consultpro.pdf",
+      "s3://temporal-dev/alpha/software-license-globalsoft.pdf"
     ],
     "max_revisions": 2
   }'
