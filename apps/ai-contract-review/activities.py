@@ -8,7 +8,7 @@ import boto3
 import fitz                  # PyMuPDF — page-by-page extraction
 import pymupdf4llm
 from dotenv import load_dotenv
-from openai import OpenAI
+from openai import AsyncOpenAI
 from temporalio import activity
 
 load_dotenv()
@@ -137,15 +137,12 @@ async def call_llm(params: CallLLMInput) -> CallLLMOutput:
                          "prompt_chars": len(params.prompt)})
 
 
-    llm_client = OpenAI(
-        api_key=os.environ["OPENAI_API_KEY"]
-    )
-
-    response = llm_client.chat.completions.create(
-        model=os.environ["OPENAI_MODEL"],
-        messages=[{"role": "user", "content": params.prompt}],
-        max_tokens=8000,
-    )
+    async with AsyncOpenAI(api_key=os.environ["OPENAI_API_KEY"]) as llm_client:
+        response = await llm_client.chat.completions.create(
+            model=os.environ["OPENAI_MODEL"],
+            messages=[{"role": "user", "content": params.prompt}],
+            max_tokens=8000,
+        )
 
     content = response.choices[0].message.content
 
