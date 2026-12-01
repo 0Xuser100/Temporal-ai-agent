@@ -1,0 +1,66 @@
+[
+  {
+    "id": "redwood",
+    "clauses": [
+      "C101 Fees owed by the buyer increase automatically by 40 percent each month, without notice.",
+      "C102 The mailing address for notices is 15 Green Road."
+    ],
+    "expected": [
+      [
+        "C101",
+        "fee_escalation"
+      ]
+    ]
+  },
+  {
+    "id": "meridian",
+    "clauses": [
+      "C201 The supplier's liability is unlimited; no monetary ceiling applies to damages.",
+      "C202 Either party may cancel by mutual written agreement."
+    ],
+    "expected": [
+      [
+        "C201",
+        "unlimited_liability"
+      ]
+    ]
+  },
+  {
+    "id": "willow",
+    "clauses": [
+      "C301 The agreement renews automatically for five years unless cancellation is received 180 days before expiry.",
+      "C302 Meetings occur on the first Monday of each quarter."
+    ],
+    "expected": [
+      [
+        "C301",
+        "automatic_renewal"
+      ]
+    ]
+  },
+  {
+    "id": "harbor",
+    "clauses": [
+      "C401 Only the vendor may terminate for convenience at any time, without notice to the buyer.",
+      "C402 Charges grow automatically by 20 percent every month."
+    ],
+    "expected": [
+      [
+        "C401",
+        "unilateral_termination"
+      ],
+      [
+        "C402",
+        "fee_escalation"
+      ]
+    ]
+  },
+  {
+    "id": "cedar",
+    "clauses": [
+      "C501 Each party must consent in writing before any fee change.",
+      "C502 At expiration the agreement ends unless both parties sign a new contract."
+    ],
+    "expected": []
+  }
+]
