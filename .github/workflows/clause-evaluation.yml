@@ -1,0 +1,37 @@
+name: Evaluate cited contract risks
+on:
+  pull_request:
+    paths:
+      - 'evals/contracts/**'
+      - 'apps/ai-contract-review/**'
+      - '.github/workflows/clause-evaluation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      COMPOSE_FILE: compose.client.yaml:compose.e2e.yaml:compose.ollama.yaml
+    steps:
+      - uses: actions/checkout@v4
+      - run: python apps/client-app/smoke_auth.py --configure >> "$GITHUB_ENV"
+      - run: docker compose up -d ollama
+      - run: |
+          for attempt in 1 2 3; do
+            if docker compose exec -T ollama ollama pull qwen2.5:1.5b >pull.log 2>&1; then exit 0; fi
+            tail -c 250 pull.log; sleep 5
+          done
+          exit 1
+      - run: docker compose up --build -d temporal api storage worker
+      - run: curl --retry 30 --retry-all-errors --retry-delay 2 -fsS http://localhost:8000/ready
+      - run: docker compose run --rm --no-deps -v "$PWD/evals/contracts:/eval:ro" worker python /eval/seed.py
+      - run: python evals/contracts/evaluate.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: contract-quality-report
+          path: contract-evaluation.json
+          if-no-files-found: error
+      - if: always()
+        run: docker compose down --volumes
