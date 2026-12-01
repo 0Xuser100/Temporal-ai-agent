@@ -15,11 +15,7 @@ _SUMMARY_PROMPT = textwrap.dedent("""\
 
     Contract text:
     {text}
-                                  
-    # Output:
-    
-    ```json                              
-    """)
+""")
 
 _SYNTHESIS_PROMPT = textwrap.dedent("""\
     You are a senior legal analyst preparing a consolidated risk report for a legal team.
@@ -45,11 +41,7 @@ _SYNTHESIS_PROMPT = textwrap.dedent("""\
     - Do not include any text outside the JSON object.
 
     Do not include extra keys.
-
-    # Output:
-    
-    ```json 
-    """)
+""")
 
 _REVISION_PROMPT = textwrap.dedent("""\
     You are a senior legal analyst. A reviewer has requested changes to the risk report below.
