@@ -1,0 +1,8 @@
+groups:
+  - name: review-queue
+    rules:
+      - alert: ReviewQueueWait
+        expr: review_queue_oldest_wait_seconds > 8
+        for: 4s
+        labels: {severity: warning}
+        annotations: {summary: "Oldest pending workflow task waited over eight seconds"}

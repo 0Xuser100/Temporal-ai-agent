@@ -1,4 +1,5 @@
 import os
+from contextlib import nullcontext
 import tempfile
 import math
 from pathlib import Path
@@ -141,11 +142,17 @@ async def call_llm(params: CallLLMInput) -> CallLLMOutput:
         api_key=os.environ["OPENAI_API_KEY"]
     )
 
-    response = llm_client.chat.completions.create(
-        model=os.environ["OPENAI_MODEL"],
-        messages=[{"role": "user", "content": params.prompt}],
-        max_tokens=8000,
-    )
+    timing = nullcontext()
+    if os.getenv("REVIEW_OTEL") == "1":
+        from review_telemetry import model_call
+        timing = model_call(activity.info().attempt, os.environ["OPENAI_MODEL"])
+
+    async with timing:
+        response = llm_client.chat.completions.create(
+            model=os.environ["OPENAI_MODEL"],
+            messages=[{"role": "user", "content": params.prompt}],
+            max_tokens=8000,
+        )
 
     content = response.choices[0].message.content
 

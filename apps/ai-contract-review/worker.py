@@ -18,8 +18,14 @@ TEMPORAL_TASK_QUEUE = os.environ["TEMPORAL_TASK_QUEUE"]
 
 async def main():
 
+    interceptors = []
+    if os.getenv("REVIEW_OTEL") == "1":
+        from prometheus_client import start_http_server
+        from review_telemetry import tracing
+        interceptors.append(tracing())
+        start_http_server(9091)
     temporal_client = await Client.connect(TEMPORAL_HOST, 
-                                           namespace=TEMPORAL_NAMESPACE)
+                                           namespace=TEMPORAL_NAMESPACE, interceptors=interceptors)
     
     worker = Worker(
         temporal_client,

@@ -87,7 +87,13 @@ async def get_temporal_client() -> Client:
     return await Client.connect(
         TEMPORAL_HOST,
         namespace=TEMPORAL_NAMESPACE,
+        interceptors=[tracing()] if os.getenv('REVIEW_OTEL') == '1' else [],
     )
+
+if os.getenv("REVIEW_OTEL") == "1":
+    from review_telemetry import instrument_api, tracing
+    instrument_api(app, get_temporal_client, TEMPORAL_CONTRACT_REVIEW_TASK_QUEUE, TEMPORAL_NAMESPACE)
+
 
 # ── Routes ────────────────────────────────────────────────────────────────────
 

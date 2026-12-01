@@ -1,5 +1,6 @@
 """A deterministic OpenAI-compatible fixture that checks extracted PDF evidence."""
 import json
+from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
@@ -21,6 +22,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path != "/v1/chat/completions":
             self.send_error(404)
+            return
+        try:
+            Path("/tmp/fail-next-model-call").unlink()
+        except FileNotFoundError:
+            pass
+        else:
+            self.send_error(422, "Injected one-shot fixture error")
             return
         try:
             request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
