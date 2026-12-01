@@ -1,0 +1,5 @@
+apiVersion: 1
+providers:
+  - name: Contract Review
+    type: file
+    options: {path: /var/lib/grafana/dashboards}

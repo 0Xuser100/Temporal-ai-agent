@@ -1,0 +1,33 @@
+name: Temporal trace and alert evidence
+on:
+  push:
+    branches: [ops/temporal-tracing]
+  pull_request:
+    paths:
+      - 'ops/observability/**'
+      - 'compose.observability.yaml'
+      - 'tests/e2e/observe.py'
+      - '.github/workflows/trace-evidence.yml'
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    env: {COMPOSE_FILE: "compose.client.yaml:compose.e2e.yaml:compose.observability.yaml"}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python apps/client-app/smoke_auth.py --configure >> "$GITHUB_ENV"
+      - run: docker compose up --build -d
+      - run: curl --retry 30 --retry-all-errors --retry-delay 2 -fsS http://localhost:8000/ready
+      - run: docker compose run --rm --no-deps worker python /fixtures/seed.py
+      - run: python tests/e2e/observe.py
+      - name: Capture Jaeger and Grafana in Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/review-browser" playwright@1.55.0
+          NODE_PATH="$RUNNER_TEMP/review-browser/node_modules" node ops/observability/screenshots.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: temporal-traces-and-alerts, path: evidence/}
+      - if: always()
+        run: docker compose logs --tail=120 && docker compose down --volumes
