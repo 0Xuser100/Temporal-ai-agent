@@ -48,12 +48,13 @@ def main():
         ready = wait_report(workflow, lambda item: item.get("status") == "awaiting-review")
         assert ready["sources"] == [source]
         report = ready["report"]
-        if not isinstance(report, dict) or not report.get("top_cross_contract_risks"):
-            raise ValueError(f"Unusable report for {case['id']}: {report!r}")
-        rows.append({"fixture": case, "report": report, "score": score(case, report)})
+        valid = isinstance(report, dict) and bool(report.get("top_cross_contract_risks"))
+        rows.append({"fixture": case, "report": report, "valid_report": valid,
+                     "score": score(case, report if valid else {})})
         print("Scored", case["id"], flush=True)
     counts = {key: sum(len(row["score"][key]) for row in rows)
               for key in ("matches", "misses", "false_positives", "uncited", "unclassified")}
+    counts["malformed_reports"] = sum(not row["valid_report"] for row in rows)
     precision_den = counts["matches"] + counts["false_positives"] + counts["uncited"]
     counts["cited_precision"] = counts["matches"] / precision_den if precision_den else None
     counts["cited_recall"] = counts["matches"] / (counts["matches"] + counts["misses"])
