@@ -19,17 +19,17 @@ Give it a list of contract PDFs in S3. It summarises each one in parallel, write
 ```mermaid
 flowchart LR
     R[Reviewer / client] -->|REST| API[FastAPI client-app]
-    API -->|start, signal,<br/>query, update| T[(Temporal server<br/>+ PostgreSQL)]
-    T <-->|task queue| W[Worker<br/>ai-contract-review]
-    subgraph W2[Worker]
+    API -->|start, signal, query, update| T[(Temporal server + PostgreSQL)]
+    T -->|task queue| PW
+    subgraph WK[Worker: ai-contract-review]
         PW[ContractReviewWorkflow] -->|child per PDF| CW[PDFSummaryWorkflow]
         CW --> X[extract_pdf activity]
-        CW --> L1[call_llm activity]
-        PW --> L2[call_llm activity<br/>synthesis / revision]
+        CW --> L1[call_llm: summary]
+        PW --> L2[call_llm: synthesis and revision]
     end
-    W --- W2
     X -->|download| S3[(S3 / MinIO)]
-    L1 & L2 --> LLM[OpenAI-compatible LLM]
+    L1 --> LLM[OpenAI-compatible LLM]
+    L2 --> LLM
 ```
 
 ### One review, end to end
