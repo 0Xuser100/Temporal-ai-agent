@@ -20,13 +20,13 @@ Give it a list of contract PDFs in S3. It summarises each one in parallel, write
 flowchart LR
     R[Reviewer / client] -->|REST| API[FastAPI client-app]
     API -->|start, signal, query, update| T[(Temporal server + PostgreSQL)]
-    T -->|task queue| PW
     subgraph WK[Worker: ai-contract-review]
         PW[ContractReviewWorkflow] -->|child per PDF| CW[PDFSummaryWorkflow]
         CW --> X[extract_pdf activity]
         CW --> L1[call_llm: summary]
         PW --> L2[call_llm: synthesis and revision]
     end
+    T -->|task queue| PW
     X -->|download| S3[(S3 / MinIO)]
     L1 --> LLM[OpenAI-compatible LLM]
     L2 --> LLM
